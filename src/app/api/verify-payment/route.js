@@ -63,11 +63,13 @@ if (!session) {
           "x-purchase-secret": process.env.PURCHASE_SECRET_KEY,
         },
         body: JSON.stringify({
-          userId,
-          recipeId,
-          sessionId: checkoutSession.id,
-          amount: checkoutSession.amount_total / 100,
-        }),
+  userId,
+  recipeId,
+  sessionId: checkoutSession.id,
+  amount: checkoutSession.amount_total / 100,
+  paymentStatus: checkoutSession.payment_status,
+  transactionId: checkoutSession.payment_intent,
+}),
       }
     );
 
