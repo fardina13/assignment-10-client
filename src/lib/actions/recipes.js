@@ -71,3 +71,36 @@ export const getRecipeById = async (id) => {
 
     return result;
 };
+
+
+
+// Get Featured Recipes
+export const getFeaturedRecipes = async () => {
+    const res = await fetch(`${baseUrl}/recipes/featured`, {
+        cache: 'no-store',
+    });
+
+    const result = await res.json();
+
+    if (!res.ok) {
+        throw new Error(result.message || 'Failed to fetch featured recipes');
+    }
+
+    return result;
+};
+
+
+// Get Most Popular Recipes
+export const getPopularRecipes = async () => {
+    const res = await fetch(`${baseUrl}/recipes/popular`, {
+        cache: 'no-store',
+    });
+
+    const result = await res.json();
+
+    if (!res.ok) {
+        throw new Error(result.message || 'Failed to fetch popular recipes');
+    }
+
+    return result;
+};

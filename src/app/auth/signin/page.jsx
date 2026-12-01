@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { signIn } from "@/lib/auth-client";
+import { signIn, authClient } from "@/lib/auth-client";
 import { FcGoogle } from "react-icons/fc";
 import { motion } from "framer-motion";
 
@@ -28,39 +28,66 @@ export default function SigninPage() {
     setFormData({ ...formData, [e.target.name]: e.target.value });
   };
 
-  const handleSignin = async (e) => {
-    e.preventDefault();
+  
+const handleSignin = async (e) => {
+  e.preventDefault();
 
-    const { email, password } = formData;
+  const { email, password } = formData;
 
-    if (!email.trim() || !password) {
-      showToast("Please fill in all fields.", "error");
+  if (!email.trim() || !password) {
+    showToast("Please fill in all fields.", "error");
+    return;
+  }
+
+  try {
+    setLoading(true);
+
+    const { error } = await signIn.email({
+      email,
+      password,
+      // callbackURL: "/",
+    });
+
+    if (error) {
+      showToast(error.message || "Sign in failed.", "error");
       return;
     }
 
-    try {
-      setLoading(true);
+    // const { data: sessionData } = await authClient.getSession();
 
-      const { error } = await signIn.email({
-        email,
-        password,
-        callbackURL: "/",
-      });
+    // showToast("Signed in successfully!");
 
-      if (error) {
-        showToast(error.message || "Sign in failed.", "error");
-        return;
-      }
+    // const destination =
+    //   sessionData?.user?.role === "admin"
+    //     ? "/dashboard/admin"
+    //     : "/dashboard/user";
 
-      showToast("Signed in successfully!");
+    // setTimeout(() => {
+    //   router.push(destination);
+    // }, 1000);
 
-      setTimeout(() => router.push("/"), 1200);
-    } catch (error) {
-      showToast(error.message || "Something went wrong.", "error");
-    } finally {
-      setLoading(false);
-    }
-  };
+    const { data: sessionData } = await authClient.getSession();
+
+console.log("Logged in user:", sessionData?.user);
+
+const destination =
+  sessionData?.user?.role === "admin"
+    ? "/dashboard/admin"
+    : "/dashboard/user";
+
+showToast("Signed in successfully!");
+
+setTimeout(() => {
+  window.location.href = destination;
+}, 1000);
+
+  } catch (error) {
+    showToast(error.message || "Something went wrong.", "error");
+  } finally {
+    setLoading(false);
+  }
+};
+
 
   const handleGoogleSignin = async () => {
     try {
