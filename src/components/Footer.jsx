@@ -3,16 +3,15 @@ import Link from "next/link";
 
 const quickLinks = [
   { name: "Home", href: "/" },
-  { name: "Browse Recipes", href: "/recipes" },
-  { name: "About Us", href: "/about" },
-  { name: "Contact", href: "/contact" },
+  { name: "Browse Recipes", href: "/browse-recipes" },
+  { name: "About Us", href: "/#about" },
 ];
 
 const exploreLinks = [
-  { name: "Popular Recipes", href: "/recipes" },
-  { name: "Featured Recipes", href: "/recipes" },
-  { name: "Join Community", href: "/register" },
-  { name: "My Favorites", href: "/favorites" },
+  { name: "Popular Recipes", href: "/browse-recipes" },
+  { name: "Featured Recipes", href: "/browse-recipes" },
+  { name: "Join Community", href: "/auth/signup" },
+  { name: "My Favorites", href: "/dashboard/user/favourites" },
 ];
 
 const socialLinks = [
@@ -100,7 +99,7 @@ export default function Footer() {
 
           {/* Column 2 - Quick Links */}
           <div>
-            <h3 className="mt-6 mb-6 text-[19px] font-medium">
+            <h3 className="mt-6 mb-4 text-[19px] font-medium">
               Quick Links
             </h3>
 

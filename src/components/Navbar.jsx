@@ -1,24 +1,45 @@
+
 "use client";
 
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { signOut, useSession } from "@/lib/auth-client";
 
 const navLinks = [
   { name: "HOME", href: "/" },
   { name: "BROWSE RECIPES", href: "/browse-recipes" },
-  { name: "ABOUT US", href: "/about" },
-  { name: "CONTACT", href: "/contact" },
+  { name: "ABOUT US", href: "/#about" },
 ];
 
 export default function Navbar() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
+
   const pathname = usePathname();
+  const router = useRouter();
 
   const { data: session, isPending } = useSession();
   const user = session?.user;
+
+  // Role-based dashboard route
+  const dashboardPath =
+    user?.role === "admin" ? "/dashboard/admin" : "/dashboard/user";
+
+  // About section navigation
+  const handleAboutClick = (e) => {
+    e.preventDefault();
+    setIsMenuOpen(false);
+
+    if (pathname === "/") {
+      document.getElementById("about")?.scrollIntoView({
+        behavior: "smooth",
+        block: "start",
+      });
+    } else {
+      router.push("/#about");
+    }
+  };
 
   const handleSignOut = async () => {
     await signOut();
@@ -44,13 +65,21 @@ export default function Navbar() {
         {/* Desktop Navigation */}
         <div className="hidden items-center gap-8 lg:flex">
           {navLinks.map((link) => {
-            const isActive = pathname === link.href;
+            const isActive =
+              link.name === "ABOUT US"
+                ? false
+                : pathname === link.href;
 
             return (
               <Link
                 key={link.name}
                 href={link.href}
-                className={`relative py-2 text-[12px] font-medium tracking-wide transition-colors duration-200 ${
+                onClick={
+                  link.name === "ABOUT US"
+                    ? handleAboutClick
+                    : undefined
+                }
+                className={`relative py-2 text-[15px] font-medium tracking-wide transition-colors duration-200 ${
                   isActive
                     ? "text-[#A61D87]"
                     : "text-[#3D2439] hover:text-[#A61D87]"
@@ -65,11 +94,11 @@ export default function Navbar() {
             );
           })}
 
-          {/* Dashboard - Only Logged In */}
+          {/* Dashboard */}
           {user && (
             <Link
-              href="/dashboard/user"
-              className={`relative py-2 text-[12px] font-medium tracking-wide transition-colors ${
+              href={dashboardPath}
+              className={`relative py-2 text-[15px] font-medium tracking-wide transition-colors ${
                 pathname.startsWith("/dashboard")
                   ? "text-[#A61D87]"
                   : "text-[#3D2439] hover:text-[#A61D87]"
@@ -110,14 +139,17 @@ export default function Navbar() {
               <>
                 {/* Profile Photo */}
                 <Link
-                  href="/dashboard/user"
+                  href={dashboardPath}
                   aria-label="User profile"
                   className="flex items-center"
                 >
                   {user.image ? (
-                    <img
+                    <Image
                       src={user.image}
                       alt={user.name || "User"}
+                      width={36}
+                      height={36}
+                      unoptimized
                       className="h-9 w-9 rounded-full border border-[#3D2439]/20 object-cover"
                     />
                   ) : (
@@ -130,7 +162,7 @@ export default function Navbar() {
                 {/* Logout */}
                 <button
                   onClick={handleSignOut}
-                  className="border-l border-[#3D2439]/15 pl-5 text-[12px] font-medium text-[#3D2439] hover:text-[#A61D87]"
+                  className="border-l border-[#3D2439]/15 pl-5 text-[15px] font-medium text-[#3D2439] hover:text-[#A61D87]"
                 >
                   LOGOUT
                 </button>
@@ -140,7 +172,7 @@ export default function Navbar() {
                 {/* Login */}
                 <Link
                   href="/auth/signin"
-                  className="border-l border-[#3D2439]/15 pl-5 text-[12px] font-medium text-[#3D2439] hover:text-[#A61D87]"
+                  className="border-l border-[#3D2439]/15 pl-5 text-[15px] font-medium text-[#3D2439] hover:text-[#A61D87]"
                 >
                   LOGIN
                 </Link>
@@ -148,7 +180,7 @@ export default function Navbar() {
                 {/* Join Now */}
                 <Link
                   href="/auth/signup"
-                  className="flex items-center gap-2 bg-[#3D2439] px-6 py-3 text-[11px] font-semibold tracking-wide text-white transition hover:bg-[#A61D87]"
+                  className="flex items-center gap-2 bg-[#3D2439] px-6 py-3 text-[15px] font-semibold tracking-wide text-white transition hover:bg-[#A61D87]"
                 >
                   JOIN NOW
                   <span>→</span>
@@ -199,9 +231,13 @@ export default function Navbar() {
               <Link
                 key={link.name}
                 href={link.href}
-                onClick={() => setIsMenuOpen(false)}
-                className={`px-3 py-3 text-sm font-medium transition ${
-                  pathname === link.href
+                onClick={
+                  link.name === "ABOUT US"
+                    ? handleAboutClick
+                    : () => setIsMenuOpen(false)
+                }
+                className={`px-3 py-3 text-[15px] font-medium transition ${
+                  link.name !== "ABOUT US" && pathname === link.href
                     ? "bg-[#A61D87]/5 text-[#A61D87]"
                     : "text-[#3D2439] hover:bg-[#A61D87]/5 hover:text-[#A61D87]"
                 }`}
@@ -213,9 +249,9 @@ export default function Navbar() {
             {/* Mobile Dashboard */}
             {user && (
               <Link
-                href="/dashboard/user"
+                href={dashboardPath}
                 onClick={() => setIsMenuOpen(false)}
-                className={`px-3 py-3 text-sm font-medium transition ${
+                className={`px-3 py-3 text-[15px] font-medium transition ${
                   pathname.startsWith("/dashboard")
                     ? "bg-[#A61D87]/5 text-[#A61D87]"
                     : "text-[#3D2439] hover:bg-[#A61D87]/5 hover:text-[#A61D87]"
@@ -232,14 +268,17 @@ export default function Navbar() {
                   <>
                     {/* Mobile Profile */}
                     <Link
-                      href="/dashboard/user"
+                      href={dashboardPath}
                       onClick={() => setIsMenuOpen(false)}
                       className="flex items-center gap-2"
                     >
                       {user.image ? (
-                        <img
+                        <Image
                           src={user.image}
                           alt={user.name || "User"}
+                          width={36}
+                          height={36}
+                          unoptimized
                           className="h-9 w-9 rounded-full border border-[#3D2439]/20 object-cover"
                         />
                       ) : (
@@ -252,7 +291,7 @@ export default function Navbar() {
                     {/* Mobile Logout */}
                     <button
                       onClick={handleSignOut}
-                      className="flex-1 border border-[#3D2439] py-3 text-center text-sm font-medium text-[#3D2439] hover:border-[#A61D87] hover:text-[#A61D87]"
+                      className="flex-1 border border-[#3D2439] py-3 text-center text-[14px] font-medium text-[#3D2439] hover:border-[#A61D87] hover:text-[#A61D87]"
                     >
                       Logout
                     </button>
@@ -262,7 +301,7 @@ export default function Navbar() {
                     <Link
                       href="/auth/signin"
                       onClick={() => setIsMenuOpen(false)}
-                      className="flex-1 border border-[#3D2439] py-3 text-center text-sm font-medium text-[#3D2439]"
+                      className="flex-1 border border-[#3D2439] py-3 text-center text-[14px] font-medium text-[#3D2439]"
                     >
                       Login
                     </Link>
@@ -270,7 +309,7 @@ export default function Navbar() {
                     <Link
                       href="/auth/signup"
                       onClick={() => setIsMenuOpen(false)}
-                      className="flex-1 bg-[#3D2439] py-3 text-center text-sm font-medium text-white"
+                      className="flex-1 bg-[#3D2439] py-3 text-center text-[14px] font-medium text-white"
                     >
                       Join Now
                     </Link>

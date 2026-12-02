@@ -28,7 +28,7 @@ const foodImages = [
 
 export default function AboutSection() {
   return (
-    <section className="relative overflow-hidden bg-transparent px-5 py-20 md:py-28">
+    <section id="about" className="scroll-mt-24 relative overflow-hidden bg-transparent px-5 py-20 md:py-28">
 
       {/* Heading */}
       <div className="mx-auto max-w-3xl text-center">

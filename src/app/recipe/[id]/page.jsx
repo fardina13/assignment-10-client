@@ -17,8 +17,11 @@ const RecipeDetailsPage = () => {
     const [error, setError] = useState("");
     const [liking, setLiking] = useState(false);
     const [favoriteLoading, setFavoriteLoading] = useState(false);
+    const [purchaseLoading, setPurchaseLoading] = useState(false);
+
     const [showReportModal, setShowReportModal] = useState(false);
     const [reportReason, setReportReason] = useState("");
+    const [reportLoading, setReportLoading] = useState(false);
 
     // Fetch Recipe Details
     useEffect(() => {
@@ -27,6 +30,7 @@ const RecipeDetailsPage = () => {
         const fetchRecipe = async () => {
             try {
                 setLoading(true);
+                setError("");
 
                 const res = await fetch(`${baseUrl}/recipes/${id}`, {
                     cache: "no-store",
@@ -38,7 +42,6 @@ const RecipeDetailsPage = () => {
 
                 const data = await res.json();
                 setRecipe(data);
-
             } catch (error) {
                 console.error(error);
                 setError("Unable to load recipe details.");
@@ -82,7 +85,6 @@ const RecipeDetailsPage = () => {
                 ...prev,
                 likesCount: data.likesCount,
             }));
-
         } catch (error) {
             console.error(error);
             alert(error.message);
@@ -131,7 +133,6 @@ const RecipeDetailsPage = () => {
                         ),
                 };
             });
-
         } catch (error) {
             console.error(error);
             alert(error.message);
@@ -140,8 +141,91 @@ const RecipeDetailsPage = () => {
         }
     };
 
+    // Purchase Recipe
+    const handlePurchase = async () => {
+        if (!session?.user) {
+            router.push("/auth");
+            return;
+        }
+
+        if (purchaseLoading) return;
+
+        try {
+            setPurchaseLoading(true);
+
+            const response = await fetch("/api/checkout_sessions", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    recipeId: recipe._id,
+                }),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.error || "Checkout failed");
+            }
+
+            if (data.url) {
+                window.location.href = data.url;
+            } else {
+                throw new Error(data.error || "Checkout URL not found");
+            }
+        } catch (error) {
+            console.error(error);
+            alert(error.message || "Something went wrong");
+        } finally {
+            setPurchaseLoading(false);
+        }
+    };
+
+    // Submit Recipe Report
+    const handleSubmitReport = async () => {
+        if (!session?.user) {
+            router.push("/auth");
+            return;
+        }
+
+        if (!reportReason || reportLoading) return;
+
+        try {
+            setReportLoading(true);
+
+            const response = await fetch("/api/reports", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    recipeId: id,
+                    reason: reportReason,
+                }),
+            });
+
+            const data = await response.json();
+
+            if (!response.ok) {
+                throw new Error(data.message || "Failed to submit report");
+            }
+
+            alert("Your report has been submitted successfully!");
+
+            setShowReportModal(false);
+            setReportReason("");
+        } catch (error) {
+            console.error(error);
+            alert(error.message);
+        } finally {
+            setReportLoading(false);
+        }
+    };
+
     // Check Favorite Status
-    const isFavorite = recipe?.favoriteBy?.includes(session?.user?.id) || false;
+    const isFavorite =
+        recipe?.favoriteBy?.includes(session?.user?.id) || false;
 
     // Loading State
     if (loading) {
@@ -243,7 +327,6 @@ const RecipeDetailsPage = () => {
                                     <p className="text-base text-gray-500 mb-2">
                                         Preparation Time
                                     </p>
-
                                     <p className="text-xl font-bold text-[#3D2439]">
                                         {recipe.preparationTime} min
                                     </p>
@@ -253,7 +336,6 @@ const RecipeDetailsPage = () => {
                                     <p className="text-base text-gray-500 mb-2">
                                         Difficulty
                                     </p>
-
                                     <p className="text-xl font-bold text-[#3D2439]">
                                         {recipe.difficulty}
                                     </p>
@@ -263,7 +345,6 @@ const RecipeDetailsPage = () => {
                                     <p className="text-base text-gray-500 mb-2">
                                         Total Likes
                                     </p>
-
                                     <p className="text-xl font-bold text-[#3D2439]">
                                         ❤️ {recipe.likesCount || 0}
                                     </p>
@@ -286,7 +367,6 @@ const RecipeDetailsPage = () => {
                                         <span className="w-7 h-7 shrink-0 rounded-full bg-[#F3EAF1] text-[#3D2439] flex items-center justify-center text-base font-bold mt-1">
                                             {index + 1}
                                         </span>
-
                                         <span>{ingredient}</span>
                                     </li>
                                 ))}
@@ -347,7 +427,6 @@ const RecipeDetailsPage = () => {
                                     <h3 className="text-lg font-bold text-[#3D2439]">
                                         {authorName}
                                     </h3>
-
                                     <p className="text-base text-gray-500">
                                         Recipe Contributor
                                     </p>
@@ -390,60 +469,50 @@ const RecipeDetailsPage = () => {
                                             ? "★ Added to Favorites"
                                             : "☆ Add to Favorites"}
                                 </button>
-                                 
+
                                 {/* Purchase Button */}
-                                
-<button
-  type="button"
-  onClick={async () => {
-    try {
-      const response = await fetch("/api/checkout_sessions", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          recipeId: recipe._id,
-        }),
-      });
-
-      const data = await response.json();
-
-      if (data.url) {
-        window.location.href = data.url;
-      } else {
-        alert(data.error || "Checkout failed");
-      }
-    } catch (error) {
-      console.error(error);
-      alert("Something went wrong");
-    }
-  }}
-  className="w-full bg-[#A47798] text-white py-3 rounded-xl text-lg font-semibold hover:bg-[#8D5E7F] transition"
->
-  Purchase Recipe
-</button>
-
+                                <button
+                                    type="button"
+                                    onClick={handlePurchase}
+                                    disabled={purchaseLoading}
+                                    className="w-full bg-[#A47798] text-white py-3 rounded-xl text-lg font-semibold hover:bg-[#8D5E7F] transition disabled:opacity-60"
+                                >
+                                    {purchaseLoading
+                                        ? "Processing..."
+                                        : "Purchase Recipe"}
+                                </button>
 
                                 {/* Report Button */}
                                 <button
-                                    onClick={() => setShowReportModal(true)}
+                                    type="button"
+                                    onClick={() => {
+                                        if (!session?.user) {
+                                            router.push("/auth");
+                                            return;
+                                        }
+
+                                        setShowReportModal(true);
+                                    }}
                                     className="w-full border border-red-200 text-red-600 py-3 rounded-xl text-lg font-semibold hover:bg-red-50 transition"
                                 >
                                     ⚑ Report Recipe
                                 </button>
                             </div>
-
-                            <p className="text-sm text-gray-400 mt-4 leading-6">
-                                Purchase feature will be connected after the payment API is ready.
-                            </p>
                         </section>
                     </aside>
                 </div>
 
                 {/* Report Modal */}
                 {showReportModal && (
-                    <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
+                    <div
+                        className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4"
+                        onClick={(e) => {
+                            if (e.target === e.currentTarget && !reportLoading) {
+                                setShowReportModal(false);
+                                setReportReason("");
+                            }
+                        }}
+                    >
                         <div className="bg-white w-full max-w-md rounded-2xl p-6">
                             <div className="flex items-center justify-between mb-5">
                                 <h2 className="text-2xl font-bold text-[#3D2439]">
@@ -451,8 +520,13 @@ const RecipeDetailsPage = () => {
                                 </h2>
 
                                 <button
-                                    onClick={() => setShowReportModal(false)}
-                                    className="text-gray-500 text-3xl"
+                                    type="button"
+                                    onClick={() => {
+                                        setShowReportModal(false);
+                                        setReportReason("");
+                                    }}
+                                    disabled={reportLoading}
+                                    className="text-gray-500 text-3xl disabled:opacity-50"
                                 >
                                     &times;
                                 </button>
@@ -491,15 +565,14 @@ const RecipeDetailsPage = () => {
                             </div>
 
                             <button
-                                disabled={!reportReason}
-                                onClick={() => {
-                                    alert("Report API is not connected yet.");
-                                    setShowReportModal(false);
-                                    setReportReason("");
-                                }}
-                                className="w-full bg-[#3D2439] text-white py-3 rounded-xl text-lg font-semibold mt-6 disabled:opacity-50"
+                                type="button"
+                                disabled={!reportReason || reportLoading}
+                                onClick={handleSubmitReport}
+                                className="w-full bg-[#3D2439] text-white py-3 rounded-xl text-lg font-semibold mt-6 hover:bg-[#55334F] transition disabled:opacity-50"
                             >
-                                Submit Report
+                                {reportLoading
+                                    ? "Submitting..."
+                                    : "Submit Report"}
                             </button>
                         </div>
                     </div>

@@ -123,6 +123,7 @@ const AddRecipe = () => {
 
   // Submit Recipe
   const handleSubmit = async (e) => {
+    let currentStep = "Starting submission";
     e.preventDefault();
 
     if (!recipeImage) {
@@ -146,6 +147,8 @@ const AddRecipe = () => {
 
       const imageData = new FormData();
       imageData.append("image", recipeImage);
+      
+      currentStep = "Uploading image to ImgBB";
 
       const imageResponse = await fetch(
         `https://api.imgbb.com/1/upload?key=${process.env.NEXT_PUBLIC_IMGBB_API_KEY}`,
@@ -182,6 +185,7 @@ const AddRecipe = () => {
 };
 
       // Send Recipe Data to Backend
+      currentStep = "Saving recipe to backend";
       const result = await addRecipe(recipeData);
 
       if (result?.insertedId) {
@@ -211,12 +215,16 @@ const AddRecipe = () => {
         throw new Error("Failed to add recipe.");
       }
     } catch (error) {
-      console.error(error);
-      toast.error(error.message || "Something went wrong.");
-    } finally {
-      setIsSubmitting(false);
-      setIsUploading(false);
-    }
+    console.error("Failed at:", currentStep);
+    console.error("Full error:", error);
+
+    toast.danger(
+        `${currentStep}: ${error.message || "Something went wrong."}`
+    );
+} finally {
+    setIsSubmitting(false);
+    setIsUploading(false);
+}
   };
 
   const inputStyle =
