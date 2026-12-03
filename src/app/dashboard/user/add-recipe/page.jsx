@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import Image from "next/image";
 import {
   ImagePlus,
@@ -12,7 +12,7 @@ import {
   Utensils,
   Loader2,
 } from "lucide-react";
-import { addRecipe } from "@/lib/actions/recipes";
+import { addRecipe, getRecipeLimit } from "@/lib/actions/recipes";
 import { useRouter } from "next/navigation";
 import { toast } from "@heroui/react";
 import { useSession } from "@/lib/auth-client";
@@ -37,6 +37,48 @@ const AddRecipe = () => {
   const [imageKey, setImageKey] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  // Membership and Recipe Usage
+  const [recipeUsage, setRecipeUsage] = useState(null);
+  const [isLimitLoading, setIsLimitLoading] = useState(true);
+
+  // Fetch Recipe Usage
+  useEffect(() => {
+    let isMounted = true;
+
+    const fetchRecipeUsage = async () => {
+      if (!user?.id) {
+        setIsLimitLoading(false);
+        return;
+      }
+
+      try {
+        setIsLimitLoading(true);
+
+        const data = await getRecipeLimit(user.id);
+
+        if (isMounted) {
+          setRecipeUsage(data);
+        }
+      } catch (error) {
+        console.error("Recipe usage error:", error);
+
+        if (isMounted) {
+          toast.error("Failed to load recipe usage.");
+        }
+      } finally {
+        if (isMounted) {
+          setIsLimitLoading(false);
+        }
+      }
+    };
+
+    fetchRecipeUsage();
+
+    return () => {
+      isMounted = false;
+    };
+  }, [user?.id]);
 
   // Handle Input Changes
   const handleChange = (e) => {
@@ -66,6 +108,10 @@ const AddRecipe = () => {
 
   // Remove Image
   const removeImage = () => {
+    if (imagePreview) {
+      URL.revokeObjectURL(imagePreview);
+    }
+
     setRecipeImage(null);
     setImagePreview("");
     setImageKey((prev) => prev + 1);
@@ -126,6 +172,24 @@ const AddRecipe = () => {
     let currentStep = "Starting submission";
     e.preventDefault();
 
+    if (!user?.id) {
+      toast.error("Please login first.");
+      return;
+    }
+
+    if (isLimitLoading || !recipeUsage) {
+      toast.error("Please wait while membership information loads.");
+      return;
+    }
+
+    if (
+      recipeUsage.membership === "free" &&
+      recipeUsage.totalRecipes >= 3
+    ) {
+      toast.error("Free membership allows only 3 recipes.");
+      return;
+    }
+
     if (!recipeImage) {
       toast.error("Please upload a recipe image.");
       return;
@@ -147,7 +211,7 @@ const AddRecipe = () => {
 
       const imageData = new FormData();
       imageData.append("image", recipeImage);
-      
+
       currentStep = "Uploading image to ImgBB";
 
       const imageResponse = await fetch(
@@ -170,29 +234,47 @@ const AddRecipe = () => {
 
       // Prepare Recipe Data
       const recipeData = {
-    ...formData,
-    image: imageUrl,
-    ingredients: formData.ingredients.filter((item) => item.trim()),
-    instructions: formData.instructions.filter((item) => item.trim()),
-    preparationTime: Number(formData.preparationTime),
+        ...formData,
+        image: imageUrl,
+        ingredients: formData.ingredients.filter((item) =>
+          item.trim()
+        ),
+        instructions: formData.instructions.filter((item) =>
+          item.trim()
+        ),
+        preparationTime: Number(formData.preparationTime),
 
-    author: {
-        userId: user?.id,
-        name: user?.name,
-        email: user?.email,
-        image: user?.image,
-    },
-};
+        author: {
+          userId: user.id,
+          name: user.name,
+          email: user.email,
+          image: user.image,
+        },
+      };
 
-      // Send Recipe Data to Backend
+      // Save Recipe to Backend
       currentStep = "Saving recipe to backend";
+
       const result = await addRecipe(recipeData);
 
       if (result?.insertedId) {
         toast.success("Recipe added successfully!");
-        
-        console.log("Backend Response:", result);
-        console.log("Inserted ID:", result?.insertedId);
+
+        // Update Recipe Usage
+        setRecipeUsage((prev) => {
+          if (!prev) return prev;
+
+          const updatedTotal = prev.totalRecipes + 1;
+
+          return {
+            ...prev,
+            totalRecipes: updatedTotal,
+            remainingRecipes:
+              prev.membership === "premium"
+                ? null
+                : Math.max(0, 3 - updatedTotal),
+          };
+        });
 
         // Reset Form
         setFormData({
@@ -205,26 +287,27 @@ const AddRecipe = () => {
           instructions: [""],
         });
 
+        if (imagePreview) {
+          URL.revokeObjectURL(imagePreview);
+        }
+
         setRecipeImage(null);
         setImagePreview("");
         setImageKey((prev) => prev + 1);
-
-        // Redirect to My Recipes
-        // router.push("/dashboard/user/myrecipes");
       } else {
         throw new Error("Failed to add recipe.");
       }
     } catch (error) {
-    console.error("Failed at:", currentStep);
-    console.error("Full error:", error);
+      console.error("Failed at:", currentStep);
+      console.error("Full error:", error);
 
-    toast.danger(
+      toast.danger(
         `${currentStep}: ${error.message || "Something went wrong."}`
-    );
-} finally {
-    setIsSubmitting(false);
-    setIsUploading(false);
-}
+      );
+    } finally {
+      setIsSubmitting(false);
+      setIsUploading(false);
+    }
   };
 
   const inputStyle =
@@ -232,6 +315,12 @@ const AddRecipe = () => {
 
   const labelStyle =
     "block text-sm font-semibold text-[#3D2439] mb-2";
+
+  const isPremium = recipeUsage?.membership === "premium";
+
+  const limitReached =
+    recipeUsage?.membership === "free" &&
+    recipeUsage.totalRecipes >= 3;
 
   return (
     <div className="max-w-5xl mx-auto space-y-8">
@@ -251,6 +340,83 @@ const AddRecipe = () => {
         <p className="text-sm text-[#958995]">
           Share your delicious creation with the RecipeHub community.
         </p>
+      </div>
+
+      {/* Membership and Recipe Usage */}
+      <div className="bg-white border border-[#EAE4EB] rounded-xl p-5">
+        {isLimitLoading ? (
+          <div className="flex items-center gap-2 text-sm text-[#958995]">
+            <Loader2 size={17} className="animate-spin" />
+            Loading membership information...
+          </div>
+        ) : !recipeUsage ? (
+          <p className="text-sm text-red-500">
+            Unable to load membership information. Please refresh the page.
+          </p>
+        ) : (
+          <>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-[#3D2439]">
+                    {isPremium ? "Premium Member" : "Free Member"}
+                  </span>
+
+                  <span className="text-xs bg-[#F8EDF6] text-[#A61D87] px-3 py-1 rounded-full font-semibold">
+                    {isPremium ? "Unlimited" : "Free Plan"}
+                  </span>
+                </div>
+
+                <p className="text-sm text-[#958995] mt-2">
+                  {isPremium
+                    ? "You can publish unlimited recipes."
+                    : `${recipeUsage.totalRecipes} of 3 recipes used`}
+                </p>
+              </div>
+
+              {isPremium ? (
+                <div className="text-sm font-semibold text-[#A61D87]">
+                  Unlimited Recipes
+                </div>
+              ) : (
+                <div className="text-sm font-semibold text-[#A61D87]">
+                  {recipeUsage.remainingRecipes} recipes remaining
+                </div>
+              )}
+            </div>
+
+            {!isPremium && (
+              <div className="w-full h-2 bg-[#F1EAF1] rounded-full mt-4 overflow-hidden">
+                <div
+                  className="h-full bg-[#A61D87] rounded-full transition-all duration-500"
+                  style={{
+                    width: `${Math.min(
+                      (recipeUsage.totalRecipes / 3) * 100,
+                      100
+                    )}%`,
+                  }}
+                />
+              </div>
+            )}
+
+            {limitReached && (
+              <div className="mt-4 pt-4 border-t border-[#EAE4EB]">
+                <p className="text-sm text-[#958995] mb-3">
+                  You have reached your free recipe limit.
+                  Upgrade to Premium to publish unlimited recipes.
+                </p>
+
+                <button
+                  type="button"
+                  onClick={() => router.push("/membership")}
+                  className="bg-[#A61D87] hover:bg-[#3D2439] text-white text-sm font-semibold px-5 py-2.5 rounded-lg transition-colors"
+                >
+                  Upgrade to Premium
+                </button>
+              </div>
+            )}
+          </>
+        )}
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-7">
@@ -387,7 +553,9 @@ const AddRecipe = () => {
             </div>
 
             <div>
-              <label className={labelStyle}>Preparation Time (minutes) *</label>
+              <label className={labelStyle}>
+                Preparation Time (minutes) *
+              </label>
 
               <div className="relative">
                 <Clock
@@ -539,8 +707,14 @@ const AddRecipe = () => {
 
           <button
             type="submit"
-            disabled={isSubmitting || isUploading}
-            className="flex items-center justify-center gap-2 bg-[#A61D87] hover:bg-[#3D2439] text-white text-sm font-semibold px-8 py-3 rounded-lg transition-colors duration-300 disabled:opacity-60"
+            disabled={
+              isSubmitting ||
+              isUploading ||
+              isLimitLoading ||
+              !recipeUsage ||
+              limitReached
+            }
+            className="flex items-center justify-center gap-2 bg-[#A61D87] hover:bg-[#3D2439] text-white text-sm font-semibold px-8 py-3 rounded-lg transition-colors duration-300 disabled:opacity-60 disabled:cursor-not-allowed"
           >
             {isSubmitting ? (
               <>

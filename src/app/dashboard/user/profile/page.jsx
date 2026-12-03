@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { authClient } from "@/lib/auth-client";
+import PremiumBadge from "@/components/dashboard/premium-badge";
 import {
   UserRound,
   Mail,
@@ -85,7 +86,7 @@ export default function ProfilePage() {
     );
   }
 
-  const isPremium = user.isPremium === true;
+  const isPremium = user.membership === "premium";
 
   return (
     <div className="w-full space-y-7">
@@ -147,12 +148,9 @@ export default function ProfilePage() {
                 {user.email}
               </p>
 
-              {isPremium && (
-                <span className="inline-flex items-center gap-1 mt-2 text-sm font-semibold text-[#A34D38]">
-                  <Crown size={16} />
-                  Premium Member
-                </span>
-              )}
+              <div className="mt-2">
+  <PremiumBadge isPremium={isPremium} />
+</div>
             </div>
 
           </div>
@@ -296,8 +294,8 @@ export default function ProfilePage() {
             {[
               "Unlimited recipe uploads",
               "Premium profile badge",
-              "Priority visibility",
-              "Exclusive features",
+              // "Priority visibility",
+              // "Exclusive features",
             ].map((feature) => (
               <div
                 key={feature}
@@ -347,7 +345,7 @@ export default function ProfilePage() {
               </div>
 
               <Link
-                href="/dashboard/user/premium"
+                href="/membership"
                 className="flex items-center justify-center gap-2 w-full bg-[#42382F] hover:bg-[#A34D38] text-white text-base font-semibold py-3.5 rounded-lg transition duration-300"
               >
                 <Crown size={19} />

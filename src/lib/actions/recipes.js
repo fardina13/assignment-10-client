@@ -1,25 +1,52 @@
 'use server';
+import { headers } from 'next/headers';
+import { auth } from '@/lib/auth';
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
 
 
 // Add New Recipe
+// Add New Recipe
 export const addRecipe = async (newRecipeData) => {
-    const res = await fetch(`${baseUrl}/recipes`, {
-        method: 'POST', /* নতুন ডাটা তৈরি */
-        headers: {
-            'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(newRecipeData),
-    });
+  // Check logged-in user
+  const headersList = await headers();
 
-    const result = await res.json();
+  const session = await auth.api.getSession({
+    headers: headersList,
+  });
 
-    if (!res.ok) {
-        throw new Error(result.message || 'Failed to add recipe');
-    }
+  if (!session) {
+    throw new Error('Please login first.');
+  }
 
-    return result;
+  // Prepare trusted recipe data
+  const recipeData = {
+    ...newRecipeData,
+    author: {
+      userId: session.user.id,
+      name: session.user.name,
+      email: session.user.email,
+      image: session.user.image,
+    },
+  };
+
+  const res = await fetch(`${baseUrl}/recipes`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-user-api-secret': process.env.USER_API_SECRET,
+      'x-user-id': session.user.id,
+    },
+    body: JSON.stringify(recipeData),
+  });
+
+  const result = await res.json();
+
+  if (!res.ok) {
+    throw new Error(result.message || 'Failed to add recipe');
+  }
+
+  return result;
 };
 
 
@@ -103,4 +130,20 @@ export const getPopularRecipes = async () => {
     }
 
     return result;
+};
+
+// Get User Recipe Usage and Membership
+export const getRecipeLimit = async (userId) => {
+  const res = await fetch(
+    `${baseUrl}/users/${userId}/recipe-limit`,
+    { cache: 'no-store' }
+  );
+
+  const result = await res.json();
+
+  if (!res.ok) {
+    throw new Error(result.message || 'Failed to fetch recipe usage');
+  }
+
+  return result;
 };
