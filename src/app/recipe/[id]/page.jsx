@@ -23,6 +23,11 @@ const RecipeDetailsPage = () => {
     const [reportReason, setReportReason] = useState("");
     const [reportLoading, setReportLoading] = useState(false);
 
+    // Redirect visitors to Signup
+    const redirectToSignup = () => {
+        router.push(`/auth/signup?callbackURL=${encodeURIComponent(`/recipe-details/${id}`)}`);
+    };
+
     // Fetch Recipe Details
     useEffect(() => {
         if (!id) return;
@@ -56,7 +61,7 @@ const RecipeDetailsPage = () => {
     // Like Recipe
     const handleLike = async () => {
         if (!session?.user) {
-            router.push("/auth");
+            redirectToSignup();
             return;
         }
 
@@ -96,7 +101,7 @@ const RecipeDetailsPage = () => {
     // Favorite / Unfavorite Recipe
     const handleFavorite = async () => {
         if (!session?.user) {
-            router.push("/auth");
+            redirectToSignup();
             return;
         }
 
@@ -144,7 +149,7 @@ const RecipeDetailsPage = () => {
     // Purchase Recipe
     const handlePurchase = async () => {
         if (!session?.user) {
-            router.push("/auth");
+            redirectToSignup();
             return;
         }
 
@@ -185,7 +190,7 @@ const RecipeDetailsPage = () => {
     // Submit Recipe Report
     const handleSubmitReport = async () => {
         if (!session?.user) {
-            router.push("/auth");
+            redirectToSignup();
             return;
         }
 
@@ -487,7 +492,7 @@ const RecipeDetailsPage = () => {
                                     type="button"
                                     onClick={() => {
                                         if (!session?.user) {
-                                            router.push("/auth");
+                                            redirectToSignup();
                                             return;
                                         }
 
