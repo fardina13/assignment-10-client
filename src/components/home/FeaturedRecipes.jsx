@@ -28,7 +28,7 @@ const FeaturedRecipes = () => {
 
     return (
         <section className="bg-[#FFFDFC] py-30">
-            <div className="max-w-7xl mx-auto px-4 md:px-6">
+            <div className="mx-auto w-full max-w-[1440px] px-5 md:px-10 lg:px-16">
 
                 <div className="text-center mb-10">
                     <p className="text-sm font-semibold tracking-widest uppercase text-[#A61D87] mb-3">
