@@ -4,13 +4,14 @@ import { auth } from "@/lib/auth";
 
 export async function PATCH(request, { params }) {
   try {
-    const session = await auth.api.getSession({
+    // Get JWT token
+    const { token } = await auth.api.getToken({
       headers: await headers(),
     });
 
-    if (!session) {
+    if (!token) {
       return NextResponse.json(
-        { message: "Unauthorized" },
+        { message: "Unauthorized. Please login first." },
         { status: 401 }
       );
     }
@@ -24,10 +25,10 @@ export async function PATCH(request, { params }) {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
-          "x-user-api-secret": process.env.USER_API_SECRET,
-          "x-user-id": session.user.id,
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(updatedData),
+        cache: "no-store",
       }
     );
 
@@ -36,6 +37,7 @@ export async function PATCH(request, { params }) {
     return NextResponse.json(data, {
       status: response.status,
     });
+
   } catch (error) {
     console.error("User recipe update error:", error);
 

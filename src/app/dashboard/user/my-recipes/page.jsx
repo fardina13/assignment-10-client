@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
+
 import {
   ChefHat,
   Plus,
@@ -15,8 +16,8 @@ import {
   X,
   ImagePlus,
 } from "lucide-react";
-import { toast } from "@heroui/react";
-import { useSession } from "@/lib/auth-client";
+
+import { useSession, authClient } from "@/lib/auth-client";
 
 const MyRecipes = () => {
   const { data: session, isPending } = useSession();
@@ -34,6 +35,22 @@ const MyRecipes = () => {
 
   const baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
 
+  // Fetch JWT Token
+  const getToken = async () => {
+    const tokenResponse = await authClient.token();
+
+    const token =
+      tokenResponse?.data?.token || tokenResponse?.token;
+
+    if (!token) {
+      throw new Error(
+        "Authentication token not found. Please login again."
+      );
+    }
+
+    return token;
+  };
+
   // Fetch logged-in user's recipes
   useEffect(() => {
     if (isPending || !session?.user?.id) return;
@@ -42,13 +59,26 @@ const MyRecipes = () => {
 
     const fetchMyRecipes = async () => {
       try {
+        setLoading(true);
+
+        const token = await getToken();
+
         const res = await fetch(
           `${baseUrl}/users/${session.user.id}/recipes`,
-          { cache: "no-store" }
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+            cache: "no-store",
+          }
         );
 
         if (!res.ok) {
-          throw new Error("Failed to fetch recipes.");
+          const errorData = await res.json().catch(() => ({}));
+
+          throw new Error(
+            errorData.message || "Failed to fetch recipes."
+          );
         }
 
         const data = await res.json();
@@ -57,10 +87,12 @@ const MyRecipes = () => {
           setRecipes(data || []);
         }
       } catch (error) {
-        console.error(error);
+        console.error("Fetch my recipes error:", error);
 
         if (!ignore) {
-          toast.error("Unable to load your recipes.");
+          window.alert(
+            error.message || "Unable to load your recipes."
+          );
         }
       } finally {
         if (!ignore) {
@@ -90,8 +122,12 @@ const MyRecipes = () => {
       cuisineType: recipe.cuisineType || "",
       difficulty: recipe.difficulty || "Easy",
       preparationTime: recipe.preparationTime || "",
-      ingredients: recipe.ingredients || [""],
-      instructions: recipe.instructions || [""],
+      ingredients: recipe.ingredients?.length
+        ? recipe.ingredients
+        : [""],
+      instructions: recipe.instructions?.length
+        ? recipe.instructions
+        : [""],
       image: recipeImage,
     });
 
@@ -151,7 +187,8 @@ const MyRecipes = () => {
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      toast.error("Please select a valid image.");
+      window.alert("Please select a valid image.");
+      e.target.value = "";
       return;
     }
 
@@ -183,7 +220,7 @@ const MyRecipes = () => {
 
         const uploadData = await uploadRes.json();
 
-        if (!uploadData.success) {
+        if (!uploadRes.ok || !uploadData.success) {
           throw new Error("Image upload failed.");
         }
 
@@ -193,8 +230,12 @@ const MyRecipes = () => {
       const updatedData = {
         ...editForm,
         preparationTime: Number(editForm.preparationTime),
-        ingredients: editForm.ingredients.filter((item) => item.trim()),
-        instructions: editForm.instructions.filter((item) => item.trim()),
+        ingredients: editForm.ingredients.filter(
+          (item) => item.trim()
+        ),
+        instructions: editForm.instructions.filter(
+          (item) => item.trim()
+        ),
         image: updatedImage,
       };
 
@@ -212,7 +253,9 @@ const MyRecipes = () => {
       const data = await res.json();
 
       if (!res.ok) {
-        throw new Error(data.message || "Failed to update recipe.");
+        throw new Error(
+          data.message || "Failed to update recipe."
+        );
       }
 
       // Update local recipe list
@@ -224,11 +267,14 @@ const MyRecipes = () => {
         )
       );
 
-      toast.success("Recipe updated successfully!");
+      window.alert("Recipe updated successfully!");
       closeEditModal();
     } catch (error) {
-      console.error(error);
-      toast.error(error.message || "Something went wrong.");
+      console.error("Update recipe error:", error);
+
+      window.alert(
+        error.message || "Something went wrong."
+      );
     } finally {
       setSaving(false);
     }
@@ -245,22 +291,34 @@ const MyRecipes = () => {
     try {
       setDeletingId(id);
 
+      const token = await getToken();
+
       const res = await fetch(`${baseUrl}/recipes/${id}`, {
         method: "DELETE",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
       });
 
       if (!res.ok) {
-        throw new Error("Failed to delete recipe.");
+        const errorData = await res.json().catch(() => ({}));
+
+        throw new Error(
+          errorData.message || "Failed to delete recipe."
+        );
       }
 
       setRecipes((prev) =>
         prev.filter((recipe) => recipe._id !== id)
       );
 
-      toast.success("Recipe deleted successfully!");
+      window.alert("Recipe deleted successfully!");
     } catch (error) {
-      console.error(error);
-      toast.error(error.message || "Something went wrong.");
+      console.error("Delete recipe error:", error);
+
+      window.alert(
+        error.message || "Something went wrong."
+      );
     } finally {
       setDeletingId(null);
     }
@@ -270,7 +328,11 @@ const MyRecipes = () => {
   if (isPending || loading) {
     return (
       <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3">
-        <Loader2 className="animate-spin text-[#A61D87]" size={35} />
+        <Loader2
+          className="animate-spin text-[#A61D87]"
+          size={35}
+        />
+
         <p className="text-sm text-[#958995]">
           Loading your recipes...
         </p>
@@ -280,13 +342,15 @@ const MyRecipes = () => {
 
   return (
     <div className="max-w-7xl mx-auto space-y-7">
-
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#EAE4EB] pb-6">
         <div>
           <div className="flex items-center gap-3 mb-2">
             <div className="w-11 h-11 rounded-xl bg-[#F8EDF6] flex items-center justify-center">
-              <ChefHat size={23} className="text-[#A61D87]" />
+              <ChefHat
+                size={23}
+                className="text-[#A61D87]"
+              />
             </div>
 
             <h1 className="text-3xl md:text-4xl font-bold text-[#3D2439]">
@@ -311,13 +375,17 @@ const MyRecipes = () => {
       {/* Recipe Count */}
       <div className="bg-white border border-[#EAE4EB] rounded-xl p-5 flex items-center gap-4">
         <div className="w-12 h-12 rounded-xl bg-[#F8EDF6] flex items-center justify-center">
-          <BookOpen size={23} className="text-[#A61D87]" />
+          <BookOpen
+            size={23}
+            className="text-[#A61D87]"
+          />
         </div>
 
         <div>
           <p className="text-2xl font-bold text-[#3D2439]">
             {recipes.length}
           </p>
+
           <p className="text-xs text-[#958995]">
             Published Recipes
           </p>
@@ -328,7 +396,10 @@ const MyRecipes = () => {
       {recipes.length === 0 ? (
         <div className="bg-white border border-[#EAE4EB] rounded-xl py-16 px-5 text-center">
           <div className="w-16 h-16 mx-auto rounded-full bg-[#F8EDF6] flex items-center justify-center mb-5">
-            <ChefHat size={30} className="text-[#A61D87]" />
+            <ChefHat
+              size={30}
+              className="text-[#A61D87]"
+            />
           </div>
 
           <h2 className="text-xl font-bold text-[#3D2439]">
@@ -336,8 +407,8 @@ const MyRecipes = () => {
           </h2>
 
           <p className="text-sm text-[#958995] mt-2 max-w-sm mx-auto">
-            You haven't shared any recipes yet. Start sharing your
-            favorite dishes with the community.
+            You haven't shared any recipes yet. Start sharing
+            your favorite dishes with the community.
           </p>
 
           <Link
@@ -349,13 +420,13 @@ const MyRecipes = () => {
           </Link>
         </div>
       ) : (
-
         /* Recipes Table */
         <div className="bg-white border border-[#EAE4EB] rounded-xl overflow-hidden">
           <div className="px-6 py-5 border-b border-[#EAE4EB]">
             <h2 className="text-lg font-bold text-[#3D2439]">
               All Recipes
             </h2>
+
             <p className="text-sm text-[#958995] mt-1">
               View, edit or delete your published recipes.
             </p>
@@ -365,12 +436,24 @@ const MyRecipes = () => {
             <table className="w-full text-left min-w-[850px]">
               <thead className="bg-[#FCF8FC] text-sm text-[#746477]">
                 <tr>
-                  <th className="px-6 py-5 font-semibold">Recipe</th>
-                  <th className="px-6 py-5 font-semibold">Category</th>
-                  <th className="px-6 py-5 font-semibold">Cuisine</th>
-                  <th className="px-6 py-5 font-semibold">Difficulty</th>
-                  <th className="px-6 py-5 font-semibold">Preparation</th>
-                  <th className="px-6 py-5 font-semibold">Actions</th>
+                  <th className="px-6 py-5 font-semibold">
+                    Recipe
+                  </th>
+                  <th className="px-6 py-5 font-semibold">
+                    Category
+                  </th>
+                  <th className="px-6 py-5 font-semibold">
+                    Cuisine
+                  </th>
+                  <th className="px-6 py-5 font-semibold">
+                    Difficulty
+                  </th>
+                  <th className="px-6 py-5 font-semibold">
+                    Preparation
+                  </th>
+                  <th className="px-6 py-5 font-semibold">
+                    Actions
+                  </th>
                 </tr>
               </thead>
 
@@ -392,7 +475,7 @@ const MyRecipes = () => {
                             {recipeImage && (
                               <Image
                                 src={recipeImage}
-                                alt={recipe.recipeName}
+                                alt={recipe.recipeName || "Recipe"}
                                 fill
                                 sizes="56px"
                                 className="object-cover"
@@ -404,6 +487,7 @@ const MyRecipes = () => {
                             <p className="text-base font-semibold text-[#3D2439]">
                               {recipe.recipeName}
                             </p>
+
                             <p className="text-sm text-[#958995] mt-1">
                               {recipe.cuisineType}
                             </p>
@@ -472,7 +556,10 @@ const MyRecipes = () => {
                             className="p-2.5 rounded-lg border border-red-200 text-red-500 hover:bg-red-50 transition-colors disabled:opacity-50"
                           >
                             {deletingId === recipe._id ? (
-                              <Loader2 size={17} className="animate-spin" />
+                              <Loader2
+                                size={17}
+                                className="animate-spin"
+                              />
                             ) : (
                               <Trash2 size={17} />
                             )}
@@ -492,13 +579,13 @@ const MyRecipes = () => {
       {editingRecipe && (
         <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
           <div className="bg-white w-full max-w-3xl max-h-[90vh] rounded-2xl shadow-xl overflow-hidden flex flex-col">
-
             {/* Modal Header */}
             <div className="flex items-center justify-between px-6 py-5 border-b border-[#EAE4EB]">
               <div>
                 <h2 className="text-xl font-bold text-[#3D2439]">
                   Edit Recipe
                 </h2>
+
                 <p className="text-sm text-[#958995] mt-1">
                   Update your recipe details.
                 </p>
@@ -524,6 +611,7 @@ const MyRecipes = () => {
                 <label className="block text-sm font-semibold text-[#3D2439] mb-2">
                   Recipe Name
                 </label>
+
                 <input
                   type="text"
                   name="recipeName"
@@ -540,6 +628,7 @@ const MyRecipes = () => {
                   <label className="block text-sm font-semibold text-[#3D2439] mb-2">
                     Category
                   </label>
+
                   <input
                     type="text"
                     name="category"
@@ -554,6 +643,7 @@ const MyRecipes = () => {
                   <label className="block text-sm font-semibold text-[#3D2439] mb-2">
                     Cuisine Type
                   </label>
+
                   <input
                     type="text"
                     name="cuisineType"
@@ -571,6 +661,7 @@ const MyRecipes = () => {
                   <label className="block text-sm font-semibold text-[#3D2439] mb-2">
                     Difficulty
                   </label>
+
                   <select
                     name="difficulty"
                     value={editForm.difficulty}
@@ -588,6 +679,7 @@ const MyRecipes = () => {
                   <label className="block text-sm font-semibold text-[#3D2439] mb-2">
                     Preparation Time (minutes)
                   </label>
+
                   <input
                     type="number"
                     name="preparationTime"
@@ -716,6 +808,7 @@ const MyRecipes = () => {
                   <label className="flex items-center justify-center gap-2 border border-dashed border-[#D8B8D2] rounded-lg px-5 py-4 text-sm text-[#A61D87] cursor-pointer hover:bg-[#FCF8FC] transition-colors">
                     <ImagePlus size={19} />
                     Choose New Image
+
                     <input
                       type="file"
                       accept="image/*"
@@ -744,7 +837,10 @@ const MyRecipes = () => {
                 >
                   {saving ? (
                     <>
-                      <Loader2 size={17} className="animate-spin" />
+                      <Loader2
+                        size={17}
+                        className="animate-spin"
+                      />
                       Saving...
                     </>
                   ) : (

@@ -17,9 +17,6 @@ export const addRecipe = async (newRecipeData) => {
     headers: {
       'Content-Type': 'application/json',
       Authorization: `Bearer ${token}`,
-
-      // Keep existing authentication temporarily
-      'x-user-api-secret': process.env.USER_API_SECRET,
     },
     body: JSON.stringify(newRecipeData),
     cache: 'no-store',

@@ -1,8 +1,7 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSession } from "@/lib/auth-client";
+import { useSession, authClient } from "@/lib/auth-client";
 
 import StatsGrid from "@/components/dashboard/stats-grid";
 import PremiumBadge from "@/components/dashboard/premium-badge";
@@ -49,17 +48,36 @@ const UserDashboard = () => {
       try {
         const userId = session.user.id;
 
+        // Get JWT token from Better Auth
+        const tokenResponse = await authClient.token();
+        const token =
+          tokenResponse?.data?.token || tokenResponse?.token;
+
+        if (!token) {
+          throw new Error(
+            "Authentication token not found. Please login again."
+          );
+        }
+
         const [recipesRes, favoritesRes] = await Promise.all([
           fetch(`${baseUrl}/users/${userId}/recipes`, {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
             cache: "no-store",
           }),
+
           fetch(`${baseUrl}/users/${userId}/favorites`, {
             cache: "no-store",
           }),
         ]);
 
-        if (!recipesRes.ok || !favoritesRes.ok) {
-          throw new Error("Failed to fetch dashboard statistics.");
+        if (!recipesRes.ok) {
+          throw new Error("Failed to fetch your recipes.");
+        }
+
+        if (!favoritesRes.ok) {
+          throw new Error("Failed to fetch your favorites.");
         }
 
         const recipes = await recipesRes.json();
@@ -92,9 +110,8 @@ const UserDashboard = () => {
             },
           ]);
         }
-
       } catch (error) {
-        console.error(error);
+        console.error("Dashboard statistics error:", error);
       }
     };
 
@@ -103,21 +120,22 @@ const UserDashboard = () => {
     return () => {
       ignore = true;
     };
-
   }, [session?.user?.id, isPending, baseUrl]);
 
   if (isPending) {
-    return <div className="text-[#3D2439] p-5">Loading...</div>;
+    return (
+      <div className="text-[#3D2439] p-5">
+        Loading...
+      </div>
+    );
   }
 
   const user = session?.user;
 
   return (
     <div className="space-y-8">
-
       {/* Dashboard Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-[#EAE4EB] pb-6">
-
         <div>
           <h2 className="text-2xl md:text-3xl font-bold text-[#3D2439]">
             Overview
@@ -131,12 +149,10 @@ const UserDashboard = () => {
 
         {/* Premium Badge */}
         <PremiumBadge isPremium={user?.isPremium === true} />
-
       </div>
 
       {/* Statistics Cards */}
       <StatsGrid stats={userStats} />
-
     </div>
   );
 };
