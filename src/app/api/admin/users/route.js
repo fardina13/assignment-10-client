@@ -4,8 +4,10 @@ import { headers } from "next/headers";
 
 export async function GET() {
   try {
+    const requestHeaders = await headers();
+
     const session = await auth.api.getSession({
-      headers: await headers(),
+      headers: requestHeaders,
     });
 
     if (!session) {
@@ -19,6 +21,17 @@ export async function GET() {
       return NextResponse.json(
         { message: "Forbidden" },
         { status: 403 }
+      );
+    }
+
+    const { token } = await auth.api.getToken({
+      headers: requestHeaders,
+    });
+
+    if (!token) {
+      return NextResponse.json(
+        { message: "Authentication token not found" },
+        { status: 401 }
       );
     }
 
@@ -26,67 +39,7 @@ export async function GET() {
       `${process.env.NEXT_PUBLIC_BASE_URL}/admin/users`,
       {
         headers: {
-          "x-admin-api-secret": process.env.ADMIN_API_SECRET,
-        },
-        cache: "no-store",
-      }
-    );
-
-    if (!response.ok) {
-      throw new Error("Failed to fetch users");
-    }
-
-    const users = await response.json();
-
-    return NextResponse.json(users);
-  } catch (error) {
-    console.error("Admin users error:", error);
-
-    return NextResponse.json(
-      { message: "Failed to fetch users" },
-      { status: 500 }
-    );
-  }
-}
-
-// Block or Unblock a user
-async function updateUserStatus(request, action) {
-  try {
-    const session = await auth.api.getSession({
-      headers: await headers(),
-    });
-
-    if (!session) {
-      return NextResponse.json(
-        { message: "Unauthorized" },
-        { status: 401 }
-      );
-    }
-
-    if (session.user.role !== "admin") {
-      return NextResponse.json(
-        { message: "Forbidden" },
-        { status: 403 }
-      );
-    }
-
-    const { userId } = await request.json();
-
-    if (!userId) {
-      return NextResponse.json(
-        { message: "User ID is required" },
-        { status: 400 }
-      );
-    }
-
-    const endpoint = action === "block" ? "block" : "unblock";
-
-    const response = await fetch(
-      `${process.env.NEXT_PUBLIC_BASE_URL}/admin/users/${userId}/${endpoint}`,
-      {
-        method: "PATCH",
-        headers: {
-          "x-admin-api-secret": process.env.ADMIN_API_SECRET,
+          Authorization: `Bearer ${token}`,
         },
         cache: "no-store",
       }
@@ -98,20 +51,23 @@ async function updateUserStatus(request, action) {
       status: response.status,
     });
   } catch (error) {
-    console.error("Update user status error:", error);
+    console.error("Admin users error:", error);
 
     return NextResponse.json(
-      { message: "Failed to update user status" },
+      { message: "Failed to fetch users" },
       { status: 500 }
     );
   }
 }
 
-// Update user status using Better Auth Admin Plugin
+
+// Block or Unblock a user
 export async function PATCH(request) {
   try {
+    const requestHeaders = await headers();
+
     const session = await auth.api.getSession({
-      headers: await headers(),
+      headers: requestHeaders,
     });
 
     if (!session) {
@@ -137,35 +93,40 @@ export async function PATCH(request) {
       );
     }
 
-    if (action === "block") {
-      await auth.api.banUser({
-        body: {
-          userId,
-          banReason: "Blocked by admin",
-        },
-        headers: await headers(),
-      });
-    } else {
-      await auth.api.unbanUser({
-        body: {
-          userId,
-        },
-        headers: await headers(),
-      });
+    const { token } = await auth.api.getToken({
+      headers: requestHeaders,
+    });
+
+    if (!token) {
+      return NextResponse.json(
+        { message: "Authentication token not found" },
+        { status: 401 }
+      );
     }
 
-    return NextResponse.json({
-      success: true,
-      message:
-        action === "block"
-          ? "User blocked successfully"
-          : "User unblocked successfully",
+    const endpoint = action === "block" ? "block" : "unblock";
+
+    const response = await fetch(
+      `${process.env.NEXT_PUBLIC_BASE_URL}/admin/users/${userId}/${endpoint}`,
+      {
+        method: "PATCH",
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: "no-store",
+      }
+    );
+
+    const data = await response.json();
+
+    return NextResponse.json(data, {
+      status: response.status,
     });
   } catch (error) {
-    console.error("User status update error:", error);
+    console.error("Update user status error:", error);
 
     return NextResponse.json(
-      { message: error.message || "Failed to update user status" },
+      { message: "Failed to update user status" },
       { status: 500 }
     );
   }

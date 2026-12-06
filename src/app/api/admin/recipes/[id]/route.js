@@ -4,8 +4,10 @@ import { auth } from "@/lib/auth";
 
 export async function PATCH(request, { params }) {
   try {
+    const requestHeaders = await headers();
+
     const session = await auth.api.getSession({
-      headers: await headers(),
+      headers: requestHeaders,
     });
 
     if (!session) {
@@ -22,6 +24,17 @@ export async function PATCH(request, { params }) {
       );
     }
 
+    const { token } = await auth.api.getToken({
+      headers: requestHeaders,
+    });
+
+    if (!token) {
+      return NextResponse.json(
+        { message: "Authentication token not found" },
+        { status: 401 }
+      );
+    }
+
     const { id } = await params;
     const body = await request.json();
 
@@ -31,9 +44,10 @@ export async function PATCH(request, { params }) {
         method: "PATCH",
         headers: {
           "Content-Type": "application/json",
-          "x-admin-api-secret": process.env.ADMIN_API_SECRET,
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify(body),
+        cache: "no-store",
       }
     );
 
@@ -52,10 +66,13 @@ export async function PATCH(request, { params }) {
   }
 }
 
+
 export async function DELETE(request, { params }) {
   try {
+    const requestHeaders = await headers();
+
     const session = await auth.api.getSession({
-      headers: await headers(),
+      headers: requestHeaders,
     });
 
     if (!session) {
@@ -72,6 +89,17 @@ export async function DELETE(request, { params }) {
       );
     }
 
+    const { token } = await auth.api.getToken({
+      headers: requestHeaders,
+    });
+
+    if (!token) {
+      return NextResponse.json(
+        { message: "Authentication token not found" },
+        { status: 401 }
+      );
+    }
+
     const { id } = await params;
 
     const response = await fetch(
@@ -79,8 +107,9 @@ export async function DELETE(request, { params }) {
       {
         method: "DELETE",
         headers: {
-          "x-admin-api-secret": process.env.ADMIN_API_SECRET,
+          Authorization: `Bearer ${token}`,
         },
+        cache: "no-store",
       }
     );
 

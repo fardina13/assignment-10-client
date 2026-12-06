@@ -4,9 +4,11 @@ import { headers } from "next/headers";
 
 export async function GET() {
   try {
+    const requestHeaders = await headers();
+
     // Verify logged-in user
     const session = await auth.api.getSession({
-      headers: await headers(),
+      headers: requestHeaders,
     });
 
     if (!session) {
@@ -24,25 +26,35 @@ export async function GET() {
       );
     }
 
+    // Get JWT token
+    const { token } = await auth.api.getToken({
+      headers: requestHeaders,
+    });
+
+    if (!token) {
+      return NextResponse.json(
+        { message: "Authentication token not found" },
+        { status: 401 }
+      );
+    }
+
     // Fetch transactions from backend
     const response = await fetch(
       `${process.env.NEXT_PUBLIC_BASE_URL}/admin/transactions`,
       {
         method: "GET",
         headers: {
-          "x-admin-api-secret": process.env.ADMIN_API_SECRET,
+          Authorization: `Bearer ${token}`,
         },
         cache: "no-store",
       }
     );
 
-    if (!response.ok) {
-      throw new Error("Failed to fetch transactions");
-    }
-
     const transactions = await response.json();
 
-    return NextResponse.json(transactions);
+    return NextResponse.json(transactions, {
+      status: response.status,
+    });
 
   } catch (error) {
     console.error("Admin transactions error:", error);
