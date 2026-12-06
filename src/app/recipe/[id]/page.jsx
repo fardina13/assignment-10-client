@@ -3,7 +3,7 @@
 import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { useSession } from "@/lib/auth-client";
+import { useSession, authClient } from "@/lib/auth-client";
 
 const baseUrl = process.env.NEXT_PUBLIC_BASE_URL;
 
@@ -58,93 +58,117 @@ const RecipeDetailsPage = () => {
         fetchRecipe();
     }, [id]);
 
-    // Like Recipe
-    const handleLike = async () => {
-        if (!session?.user) {
-            redirectToSignup();
-            return;
+    
+// Like Recipe
+const handleLike = async () => {
+    if (!session?.user) {
+        redirectToSignup();
+        return;
+    }
+
+    if (liking) return;
+
+    try {
+        setLiking(true);
+
+        // Get JWT token from Better Auth
+        const tokenResponse = await authClient.token();
+        const token =
+            tokenResponse?.data?.token || tokenResponse?.token;
+
+        if (!token) {
+            throw new Error(
+                "Authentication token not found. Please login again."
+            );
         }
 
-        if (liking) return;
+        const res = await fetch(`${baseUrl}/recipes/${id}/like`, {
+            method: "PATCH",
+            headers: {
+                Authorization: `Bearer ${token}`,
+            },
+        });
 
-        try {
-            setLiking(true);
+        const data = await res.json();
 
-            const res = await fetch(`${baseUrl}/recipes/${id}/like`, {
-                method: "PATCH",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    userId: session.user.id,
-                }),
-            });
+        if (!res.ok) {
+            throw new Error(data.message || "Unable to like recipe");
+        }
 
-            const data = await res.json();
+        setRecipe((prev) => ({
+            ...prev,
+            likesCount: data.likesCount,
+        }));
 
-            if (!res.ok) {
-                throw new Error(data.message || "Unable to like recipe");
-            }
+        if (data.alreadyLiked) {
+            alert("You have already liked this recipe.");
+        }
+    } catch (error) {
+        console.error(error);
+        alert(error.message);
+    } finally {
+        setLiking(false);
+    }
+};
 
-            setRecipe((prev) => ({
+
+    
+// Favorite / Unfavorite Recipe
+const handleFavorite = async () => {
+    if (!session?.user) {
+        redirectToSignup();
+        return;
+    }
+
+    if (favoriteLoading) return;
+
+    try {
+        setFavoriteLoading(true);
+
+        // Get JWT token from Better Auth
+        const tokenResponse = await authClient.token();
+        const token =
+            tokenResponse?.data?.token || tokenResponse?.token;
+
+        if (!token) {
+            throw new Error(
+                "Authentication token not found. Please login again."
+            );
+        }
+
+        const res = await fetch(`${baseUrl}/recipes/${id}/favorite`, {
+            method: "PATCH",
+            headers: {
+                Authorization: `Bearer ${token}`,
+            },
+        });
+
+        const data = await res.json();
+
+        if (!res.ok) {
+            throw new Error(data.message || "Unable to update favorite");
+        }
+
+        setRecipe((prev) => {
+            const currentFavorites = prev.favoriteBy || [];
+
+            return {
                 ...prev,
-                likesCount: data.likesCount,
-            }));
-        } catch (error) {
-            console.error(error);
-            alert(error.message);
-        } finally {
-            setLiking(false);
-        }
-    };
+                favoriteBy: data.isFavorite
+                    ? [...currentFavorites, session.user.id]
+                    : currentFavorites.filter(
+                        (userId) => userId !== session.user.id
+                    ),
+            };
+        });
+    } catch (error) {
+        console.error(error);
+        alert(error.message);
+    } finally {
+        setFavoriteLoading(false);
+    }
+};
 
-    // Favorite / Unfavorite Recipe
-    const handleFavorite = async () => {
-        if (!session?.user) {
-            redirectToSignup();
-            return;
-        }
-
-        if (favoriteLoading) return;
-
-        try {
-            setFavoriteLoading(true);
-
-            const res = await fetch(`${baseUrl}/recipes/${id}/favorite`, {
-                method: "PATCH",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    userId: session.user.id,
-                }),
-            });
-
-            const data = await res.json();
-
-            if (!res.ok) {
-                throw new Error(data.message || "Unable to update favorite");
-            }
-
-            setRecipe((prev) => {
-                const currentFavorites = prev.favoriteBy || [];
-
-                return {
-                    ...prev,
-                    favoriteBy: data.isFavorite
-                        ? [...currentFavorites, session.user.id]
-                        : currentFavorites.filter(
-                            (userId) => userId !== session.user.id
-                        ),
-                };
-            });
-        } catch (error) {
-            console.error(error);
-            alert(error.message);
-        } finally {
-            setFavoriteLoading(false);
-        }
-    };
 
     // Purchase Recipe
     const handlePurchase = async () => {

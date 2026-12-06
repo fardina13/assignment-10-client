@@ -4,13 +4,26 @@ import { headers } from "next/headers";
 
 export async function POST(request) {
   try {
+    const requestHeaders = await headers();
+
     const session = await auth.api.getSession({
-      headers: await headers(),
+      headers: requestHeaders,
     });
 
     if (!session) {
       return NextResponse.json(
         { message: "Please login first" },
+        { status: 401 }
+      );
+    }
+
+    const { token } = await auth.api.getToken({
+      headers: requestHeaders,
+    });
+
+    if (!token) {
+      return NextResponse.json(
+        { message: "Authentication token not found" },
         { status: 401 }
       );
     }
@@ -23,9 +36,7 @@ export async function POST(request) {
         method: "POST",
         headers: {
           "Content-Type": "application/json",
-          "x-user-api-secret": process.env.USER_API_SECRET,
-          "x-user-id": session.user.id,
-          "x-user-email": session.user.email,
+          Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({ recipeId, reason }),
         cache: "no-store",

@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useSession } from "@/lib/auth-client";
+import { useSession, authClient } from "@/lib/auth-client";
 
 const FavouritesPage = () => {
     const { data: session, isPending } = useSession();
@@ -23,54 +23,74 @@ const FavouritesPage = () => {
         }
 
         const fetchFavorites = async () => {
-            try {
-                const res = await fetch(
-                    `${baseUrl}/users/${session.user.id}/favorites`
-                );
+    try {
+        const tokenResponse = await authClient.token();
+        const token =
+            tokenResponse?.data?.token || tokenResponse?.token;
 
-                if (!res.ok) {
-                    throw new Error("Failed to fetch favorite recipes");
-                }
+        if (!token) {
+            throw new Error("Authentication token not found. Please login again.");
+        }
 
-                const data = await res.json();
-                setRecipes(data);
-            } catch (error) {
-                console.error(error);
-            } finally {
-                setLoading(false);
+        const res = await fetch(
+            `${baseUrl}/users/${session.user.id}/favorites`,
+            {
+                headers: {
+                    Authorization: `Bearer ${token}`,
+                },
+                cache: "no-store",
             }
-        };
+        );
+
+        if (!res.ok) {
+            throw new Error("Failed to fetch favorite recipes");
+        }
+
+        const data = await res.json();
+        setRecipes(data);
+    } catch (error) {
+        console.error(error);
+    } finally {
+        setLoading(false);
+    }
+};
 
         fetchFavorites();
     }, [session, isPending, baseUrl, router]);
 
     const handleRemoveFavorite = async (recipeId) => {
-        try {
-            const res = await fetch(
-                `${baseUrl}/recipes/${recipeId}/favorite`,
-                {
-                    method: "PATCH",
-                    headers: {
-                        "Content-Type": "application/json",
-                    },
-                    body: JSON.stringify({
-                        userId: session.user.id,
-                    }),
-                }
-            );
+    try {
+        const tokenResponse = await authClient.token();
+        const token =
+            tokenResponse?.data?.token || tokenResponse?.token;
 
-            if (!res.ok) {
-                throw new Error("Failed to remove favorite");
-            }
-
-            setRecipes((prev) =>
-                prev.filter((recipe) => recipe._id !== recipeId)
-            );
-        } catch (error) {
-            console.error(error);
-            alert(error.message);
+        if (!token) {
+            throw new Error("Authentication token not found. Please login again.");
         }
-    };
+
+        const res = await fetch(
+            `${baseUrl}/recipes/${recipeId}/favorite`,
+            {
+                method: "PATCH",
+                headers: {
+                    "Content-Type": "application/json",
+                    Authorization: `Bearer ${token}`,
+                },
+            }
+        );
+
+        if (!res.ok) {
+            throw new Error("Failed to remove favorite");
+        }
+
+        setRecipes((prev) =>
+            prev.filter((recipe) => recipe._id !== recipeId)
+        );
+    } catch (error) {
+        console.error(error);
+        alert(error.message);
+    }
+};
 
     if (isPending || loading) {
         return (

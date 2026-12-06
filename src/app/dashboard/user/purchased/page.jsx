@@ -1,8 +1,7 @@
-
 "use client";
 
 import { useEffect, useState } from "react";
-import { useSession } from "@/lib/auth-client";
+import { useSession, authClient } from "@/lib/auth-client";
 import Link from "next/link";
 import Image from "next/image";
 import { ShoppingBag, Loader2 } from "lucide-react";
@@ -14,34 +13,54 @@ const PurchasedRecipesPage = () => {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  useEffect(() => {
-    const fetchPurchasedRecipes = async () => {
-      if (!session?.user?.id) return;
+  
+useEffect(() => {
+  const fetchPurchasedRecipes = async () => {
+    if (!session?.user?.id) return;
 
-      try {
-        setLoading(true);
-        setError("");
+    try {
+      setLoading(true);
+      setError("");
 
-        const response = await fetch(
-          `${process.env.NEXT_PUBLIC_BASE_URL}/users/${session.user.id}/purchased`
+      // Get JWT token from Better Auth
+      const tokenResponse = await authClient.token();
+      const token =
+        tokenResponse?.data?.token || tokenResponse?.token;
+
+      if (!token) {
+        throw new Error(
+          "Authentication token not found. Please login again."
         );
-
-        if (!response.ok) {
-          throw new Error("Failed to fetch purchased recipes");
-        }
-
-        const data = await response.json();
-        setRecipes(data);
-      } catch (error) {
-        console.error(error);
-        setError("Could not load purchased recipes.");
-      } finally {
-        setLoading(false);
       }
-    };
 
-    fetchPurchasedRecipes();
-  }, [session?.user?.id]);
+      const response = await fetch(
+        `${process.env.NEXT_PUBLIC_BASE_URL}/users/${session.user.id}/purchased`,
+        {
+          headers: {
+            Authorization: `Bearer ${token}`,
+          },
+          cache: "no-store",
+        }
+      );
+
+      if (!response.ok) {
+        throw new Error("Failed to fetch purchased recipes");
+      }
+
+      const data = await response.json();
+      setRecipes(data);
+
+    } catch (error) {
+      console.error(error);
+      setError("Could not load purchased recipes.");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  fetchPurchasedRecipes();
+}, [session?.user?.id]);
+ 
 
   if (loading) {
     return (

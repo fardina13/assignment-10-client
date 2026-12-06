@@ -4,8 +4,10 @@ import { auth } from "@/lib/auth";
 
 export async function GET() {
   try {
+    const requestHeaders = await headers();
+
     const session = await auth.api.getSession({
-      headers: await headers(),
+      headers: requestHeaders,
     });
 
     if (!session) {
@@ -22,11 +24,22 @@ export async function GET() {
       );
     }
 
+    const { token } = await auth.api.getToken({
+      headers: requestHeaders,
+    });
+
+    if (!token) {
+      return NextResponse.json(
+        { message: "Authentication token not found" },
+        { status: 401 }
+      );
+    }
+
     const response = await fetch(
       `${process.env.NEXT_PUBLIC_BASE_URL}/admin/reports`,
       {
         headers: {
-          "x-admin-api-secret": process.env.ADMIN_API_SECRET,
+          Authorization: `Bearer ${token}`,
         },
         cache: "no-store",
       }

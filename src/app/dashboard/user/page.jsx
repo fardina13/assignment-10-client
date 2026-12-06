@@ -44,76 +44,81 @@ const UserDashboard = () => {
 
     let ignore = false;
 
-    const fetchDashboardStats = async () => {
-      try {
-        const userId = session.user.id;
+    
+const fetchDashboardStats = async () => {
+  try {
+    const userId = session.user.id;
 
-        // Get JWT token from Better Auth
-        const tokenResponse = await authClient.token();
-        const token =
-          tokenResponse?.data?.token || tokenResponse?.token;
+    // Get JWT token from Better Auth
+    const tokenResponse = await authClient.token();
+    const token =
+      tokenResponse?.data?.token || tokenResponse?.token;
 
-        if (!token) {
-          throw new Error(
-            "Authentication token not found. Please login again."
-          );
-        }
+    if (!token) {
+      throw new Error(
+        "Authentication token not found. Please login again."
+      );
+    }
 
-        const [recipesRes, favoritesRes] = await Promise.all([
-          fetch(`${baseUrl}/users/${userId}/recipes`, {
-            headers: {
-              Authorization: `Bearer ${token}`,
-            },
-            cache: "no-store",
-          }),
+    const [recipesRes, favoritesRes] = await Promise.all([
+      fetch(`${baseUrl}/users/${userId}/recipes`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: "no-store",
+      }),
 
-          fetch(`${baseUrl}/users/${userId}/favorites`, {
-            cache: "no-store",
-          }),
-        ]);
+      fetch(`${baseUrl}/users/${userId}/favorites`, {
+        headers: {
+          Authorization: `Bearer ${token}`,
+        },
+        cache: "no-store",
+      }),
+    ]);
 
-        if (!recipesRes.ok) {
-          throw new Error("Failed to fetch your recipes.");
-        }
+    if (!recipesRes.ok) {
+      throw new Error("Failed to fetch your recipes.");
+    }
 
-        if (!favoritesRes.ok) {
-          throw new Error("Failed to fetch your favorites.");
-        }
+    if (!favoritesRes.ok) {
+      throw new Error("Failed to fetch your favorites.");
+    }
 
-        const recipes = await recipesRes.json();
-        const favorites = await favoritesRes.json();
+    const recipes = await recipesRes.json();
+    const favorites = await favoritesRes.json();
 
-        const totalLikes = recipes.reduce(
-          (total, recipe) => total + (recipe.likesCount || 0),
-          0
-        );
+    const totalLikes = recipes.reduce(
+      (total, recipe) => total + (recipe.likesCount || 0),
+      0
+    );
 
-        if (!ignore) {
-          setUserStats([
-            {
-              title: "Total Recipes",
-              value: recipes.length,
-              icon: ChefHat,
-              href: "/dashboard/user/my-recipes",
-            },
-            {
-              title: "Total Favorites",
-              value: favorites.length,
-              icon: Heart,
-              href: "/dashboard/user/favourites",
-            },
-            {
-              title: "Total Likes Received",
-              value: totalLikes,
-              icon: ThumbsUp,
-              description: "Across all your recipes",
-            },
-          ]);
-        }
-      } catch (error) {
-        console.error("Dashboard statistics error:", error);
-      }
-    };
+    if (!ignore) {
+      setUserStats([
+        {
+          title: "Total Recipes",
+          value: recipes.length,
+          icon: ChefHat,
+          href: "/dashboard/user/my-recipes",
+        },
+        {
+          title: "Total Favorites",
+          value: favorites.length,
+          icon: Heart,
+          href: "/dashboard/user/favourites",
+        },
+        {
+          title: "Total Likes Received",
+          value: totalLikes,
+          icon: ThumbsUp,
+          description: "Across all your recipes",
+        },
+      ]);
+    }
+  } catch (error) {
+    console.error("Dashboard statistics error:", error);
+  }
+};
+
 
     fetchDashboardStats();
 
